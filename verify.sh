@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+pick_python() {
+  local cand
+  for cand in \
+    "$HOME/.local/bin/python3" \
+    "/opt/homebrew/bin/python3" \
+    "/usr/local/bin/python3" \
+    "/Library/Developer/CommandLineTools/usr/bin/python3" \
+    "/usr/bin/python3" \
+    "$(command -v python3 2>/dev/null || true)"; do
+    if [[ -n "$cand" && -x "$cand" ]] && "$cand" --version >/dev/null 2>&1; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+PY_BIN="$(pick_python || true)"
+if [[ -z "$PY_BIN" ]]; then
+  echo "FAIL: python3 not found" >&2
+  exit 1
+fi
+
+"$PY_BIN" - "$HOME" <<'PY'
+import json, os, re, stat, subprocess, sys
+from pathlib import Path
+
+home = Path(sys.argv[1])
+gcfg = home / ".gemini" / "config"
+
+# 1. GEMINI.md
+g_txt = (gcfg / "GEMINI.md").read_text(encoding="utf-8")
+g_bytes = len(g_txt.encode("utf-8"))
+g_lines = len(g_txt.splitlines())
+g_cjk = len(re.findall(r"[\u4e00-\u9fff]", g_txt))
+assert g_bytes <= 4600 and g_lines < 36 and g_cjk == 0, f"GEMINI.md invariant failed: {g_bytes}B {g_lines}L"
+print(f"PASS GEMINI.md ({g_lines}L, {g_bytes}B, 0 CJK)")
+
+# 2. pstack-router.md & 26 cold craft skills
+router = gcfg / "plugins" / "pstack" / "rules" / "pstack-router.md"
+r_txt = router.read_text(encoding="utf-8")
+assert "trigger: always_on" in r_txt
+assert "claude" not in r_txt.lower()
+assert all(ord(c) <= 127 for c in r_txt)
+
+cold_skills = [
+    "typescript-best-practices", "principle-type-system-discipline",
+    "principle-fix-root-causes", "principle-attack-the-premise",
+    "principle-laziness-protocol", "principle-model-the-domain",
+    "principle-boundary-discipline", "principle-subtract-before-you-add",
+    "principle-prove-it-works",
+    "tdd", "principle-test-behavior-not-implementation", "blast-radius",
+    "no-comments", "principle-make-operations-idempotent",
+    "principle-separate-before-serializing-shared-state", "statechart",
+    "benchmark-checklist", "principle-explain-the-number",
+    "how", "why", "teach", "architect",
+    "technical-writing", "unslop", "principle-experience-first",
+    "principle-redesign-from-first-principles",
+]
+official_skills = gcfg / "pstack-official" / "skills"
+for sk in cold_skills:
+    assert (official_skills / sk / "SKILL.md").is_file(), f"Missing official skill {sk}"
+print(f"PASS pstack-router.md + {len(cold_skills)} cold craft skills resolved")
+
+# 3. worker.md symlink
+wlink = gcfg / "plugins" / "pstack" / "skills" / "poteto-mode" / "worker.md"
+assert wlink.is_symlink() and wlink.resolve().is_file(), f"Broken worker.md symlink: {wlink}"
+print("PASS worker.md symlink")
+
+# 4. code-intel mcp_config.json
+mcp_ci = json.loads((gcfg / "plugins" / "code-intel" / "mcp_config.json").read_text(encoding="utf-8"))
+cmd = mcp_ci["mcpServers"]["codegraph"]["command"]
+assert "__CODEGRAPH_BIN__" not in cmd, "Unrendered __CODEGRAPH_BIN__ placeholder"
+print(f"PASS code-intel mcp_config.json (command={cmd})")
+
+# 5. config.json registration & 0600 mode
+cfg_path = gcfg / "config.json"
+cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+for pname in ("core-harness", "pstack", "code-intel"):
+    assert cfg["plugins"][pname]["enabled"] is True, f"Plugin {pname} not enabled"
+print(f"PASS config.json (mode={oct(stat.S_IMODE(cfg_path.stat().st_mode))})")
+
+# 6. Codex alignment (if installed)
+agents = home / ".codex" / "AGENTS.md"
+if agents.is_file():
+    a_txt = agents.read_text(encoding="utf-8")
+    assert all(ord(c) <= 127 for c in a_txt), "Non-ASCII found in ~/.codex/AGENTS.md"
+    assert "claude" not in a_txt.lower(), "Forbidden legacy string in ~/.codex/AGENTS.md"
+    codex_skills = home / ".codex" / "skills"
+    pstack_links = [
+        p for p in codex_skills.iterdir()
+        if p.is_symlink() and "pstack-official/skills" in os.readlink(p)
+    ]
+    assert len(pstack_links) >= 59, f"Expected >=59 codex skill links, got {len(pstack_links)}"
+    for lk in pstack_links:
+        assert (lk / "SKILL.md").is_file(), f"Broken codex skill symlink: {lk}"
+    print(f"PASS Codex alignment (AGENTS.md pure ASCII, {len(pstack_links)} valid skill links)")
+
+# 7. LaunchAgent plist (macOS)
+plist = home / "Library" / "LaunchAgents" / "com.antigravity.hygiene.plist"
+if plist.is_file():
+    ptxt = plist.read_text(encoding="utf-8")
+    assert "__HOME__" not in ptxt and "__PYTHON3_BIN__" not in ptxt, "Unrendered plist placeholder"
+    subprocess.run(["plutil", "-lint", str(plist)], check=True, stdout=subprocess.DEVNULL)
+    print("PASS LaunchAgent plist lint")
+PY
+
+"$HOME/.local/bin/antigravity-hook-check"
+echo "ALL_VERIFICATIONS_PASSED"

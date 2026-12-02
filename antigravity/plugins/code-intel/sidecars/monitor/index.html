@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>Code Intelligence</title>
+  <script src="/preload.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="title-row">
+        <h1 class="title">Code Intelligence 监控台</h1>
+        <span id="conn-pill" class="live-pill">
+          <span class="dot"></span>
+          <span id="conn-label">实时刷新中</span>
+        </span>
+      </div>
+      <div id="daemon-bar" class="daemon-bar">正在连接监控服务…</div>
+    </header>
+
+    <main class="content">
+      <!-- 1. Active Conversation, Swarm Workers & Subagents Radar -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">当前对话 · Swarm 团队 · 子代理实时透视</span>
+          <span id="conv-badge" class="badge badge-neutral">检测中</span>
+        </div>
+        <div id="conv-body" class="conv-body">
+          <div class="muted-note">正在读取当前会话运行轨迹…</div>
+        </div>
+      </section>
+
+      <!-- 2. Per-Project Isolated CodeGraph Index Status -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">分项目 / Worktree CodeGraph 索引状态（物理隔离）</span>
+          <span id="proj-count" class="meta-tag">0 个项目</span>
+        </div>
+        <div id="projects-list" class="projects-list">
+          <div class="muted-note">暂未检测到已打开的代码仓库（进入代码项目对话后将自动挂载）。</div>
+        </div>
+      </section>
+
+      <!-- 3. Recent Lifecycle Activity Log -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">最近自动建库 / 热同步流水</span>
+          <span id="act-count" class="meta-tag">最近事件</span>
+        </div>
+        <div id="activity-list" class="activity-list">
+          <div class="muted-note">暂无钩子触发记录</div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

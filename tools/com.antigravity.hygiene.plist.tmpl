@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.antigravity.hygiene</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PYTHON3_BIN__</string>
+        <string>__HOME__/.local/bin/antigravity-hygiene</string>
+        <string>--apply</string>
+        <string>--prune-tmp</string>
+        <string>--prune-worktrees</string>
+        <string>--log-file</string>
+        <string>__HOME__/.gemini/antigravity/hygiene.log</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>__HOME__/.local/bin:__HOME__/.homebrew/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>StartInterval</key>
+    <integer>43200</integer>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>LowPriorityIO</key>
+    <true/>
+    <key>Nice</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>__HOME__/.gemini/antigravity/hygiene-launchd.out</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/.gemini/antigravity/hygiene-launchd.err</string>
+</dict>
+</plist>

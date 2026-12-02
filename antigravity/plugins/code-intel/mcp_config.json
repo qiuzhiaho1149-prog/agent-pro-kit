@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "codegraph": {
+      "command": "__CODEGRAPH_BIN__",
+      "args": [
+        "serve",
+        "--mcp"
+      ],
+      "env": {
+        "CODEGRAPH_TELEMETRY": "0",
+        "DO_NOT_TRACK": "1",
+        "CODEGRAPH_NO_UPDATE_CHECK": "1",
+        "CODEGRAPH_MCP_TOOLS": "explore,node,callers,impact",
+        "CODEGRAPH_QUERY_POOL_SIZE": "4",
+        "CODEGRAPH_PROJECT_IDLE_TIMEOUT_MS": "3600000"
+      }
+    }
+  }
+}

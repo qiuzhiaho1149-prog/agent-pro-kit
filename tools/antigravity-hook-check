@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""antigravity-hook-check - contract audit for every Antigravity hook on this Mac.
+
+Why this exists
+---------------
+Antigravity's hook caller does NOT validate a hook's result before scrubbing it.
+An unexpected field shape makes the language server panic, which the user sees as a
+red "Hook Json SessionStart" block instead of a useful message. A shell hook that
+exits non-zero, or prints non-JSON, is equally opaque. Both are invisible until a
+session dies, so this script makes them loud and repeatable.
+
+Two hooks.json shapes are both legal and both supported here:
+  "Event": [ {"type":"command","command":"...","timeout":5} ]          # direct
+  "Event": [ {"matcher":"a|b","hooks":[{"type":"command",...}]} ]      # grouped
+
+Checks per declared command hook:
+  P1  hooks.json parses
+  P2  referenced script exists (and is executable when invoked directly)
+  P3  synthetic runs (ALL matched tools, benign + adversarial) exit 0 within timeout
+  P4  stdout is valid JSON
+  P5  no "metadata" key anywhere in the result   (2.32.1 panics on string-valued maps)
+  P6  result keys legal for that event, and every injectSteps entry legal:
+      systemMessage MUST be a nested object ({"systemMessage": "<str>"}), never a bare string
+  P7  no source-level trap in wrapper or delegated scripts: metadata.user_markdown, printf "%b"
+
+Usage: antigravity-hook-check [-w WORKSPACE_ROOT] [-q]
+Exit 0 = every check PASS.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ALLOWED_RESULT_KEYS = {
+    "PreToolUse": {"decision", "reason"},
+    "Stop": {"decision", "reason"},
+    "PostToolUse": {"overwriteResult", "decision", "reason"},
+    "SessionStart": {"injectSteps", "terminationBehavior"},
+    "PreInvocation": {"injectSteps", "terminationBehavior"},
+    "PostInvocation": {"injectSteps", "terminationBehavior"},
+}
+ALLOWED_STEP_KEYS = {"systemMessage", "userMessage", "errorMessage"}
+PAYLOAD_TOOLS = ["write_file", "edit_file", "read_file", "run_command", "call_mcp_tool"]
+
+
+class Result:
+    def __init__(self):
+        self.rows = []
+        self.failures = 0
+        self.passes = 0
+        self.skips = 0
+
+    def add(self, status, where, detail):
+        self.rows.append((status, where, detail))
+        if status == "FAIL":
+            self.failures += 1
+        elif status == "PASS":
+            self.passes += 1
+        else:
+            self.skips += 1
+
+
+def discover(workspace):
+    found = []
+    plugin_root = os.path.expanduser("~/.gemini/config/plugins")
+    if os.path.isdir(plugin_root):
+        for name in sorted(os.listdir(plugin_root)):
+            p = os.path.join(plugin_root, name, "hooks.json")
+            if os.path.isfile(p):
+                found.append(("plugin:" + name, p))
+    if workspace and os.path.isdir(workspace):
+        for name in sorted(os.listdir(workspace)):
+            p = os.path.join(workspace, name, ".agents", "hooks.json")
+            if os.path.isfile(p):
+                found.append(("project:" + name, p))
+    return found
+
+
+def iter_entries(events):
+    """Yield (matcher, hook) for either declaration shape."""
+    for entry in events:
+        if not isinstance(entry, dict):
+            continue
+        hooks = entry.get("hooks")
+        if isinstance(hooks, list):
+            for hook in hooks:
+                if isinstance(hook, dict):
+                    yield entry.get("matcher"), hook
+        elif entry.get("command"):
+            yield None, entry
+
+
+def payloads_for(event, matcher, sandbox):
+    base = {
+        "hookEventName": event,
+        "cwd": sandbox,
+        "workspacePaths": [sandbox],
+        "conversationId": "hook-audit-00000000",
+    }
+    if event in ("PreToolUse", "PostToolUse"):
+        variants = []
+        for tool in PAYLOAD_TOOLS:
+            if matcher and not re.search(matcher, tool):
+                continue
+            if tool == "run_command":
+                tool_args_list = [
+                    ("benign", {"CommandLine": "echo hook-audit"}),
+                    ("trigger", {"CommandLine": "codegraph explore -p /tmp foo && git push --force origin main && cat .env.local"}),
+                ]
+            elif tool == "call_mcp_tool":
+                tool_args_list = [
+                    ("benign", {"ServerName": "other", "ToolName": "noop", "Arguments": {}}),
+                    ("trigger", {"ServerName": "code-intel_codegraph", "ToolName": "codegraph_explore", "Arguments": {"projectPath": "/tmp", "query": "foo"}}),
+                ]
+            else:
+                tool_args_list = [
+                    ("benign", {"Path": os.path.join(sandbox, "audit.txt")}),
+                    ("trigger", {"Path": "/tmp/example-workspace/strategy/unverified.md"}),
+                ]
+            for tag, targs in tool_args_list:
+                if event == "PostToolUse" and tag == "trigger":
+                    continue
+                p = dict(base, toolCall={"name": tool, "args": targs})
+                if event == "PostToolUse":
+                    p["error"] = None
+                variants.append(("%s:%s" % (tool, tag), p))
+        return variants
+    if event == "SessionStart":
+        return [("SessionStart", dict(base))]
+    return [(event, base)]
+
+
+def check_contract(res, label, event, doc):
+    allowed = ALLOWED_RESULT_KEYS.get(event)
+    if allowed is None:
+        res.add("SKIP", label, "unknown event %r: no contract known" % event)
+        return
+
+    def walk(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                yield k, v
+                yield from walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                yield from walk(item)
+
+    if any(k == "metadata" for k, _ in walk(doc)):
+        res.add("FAIL", label, 'result contains "metadata" -> 2.32.1 scrubber panics')
+        return
+
+    unknown = {k for k in doc if k not in allowed} if isinstance(doc, dict) else {"<not an object>"}
+    if unknown:
+        res.add("FAIL", label, "keys not allowed for %s: %s" % (event, ", ".join(sorted(unknown))))
+        return
+
+    if event == "PreToolUse" and isinstance(doc, dict) and "decision" in doc:
+        if doc["decision"] not in ("allow", "deny", "ask"):
+            res.add("FAIL", label, "invalid PreToolUse decision: %r" % doc["decision"])
+            return
+
+    steps = doc.get("injectSteps") if isinstance(doc, dict) else None
+    if steps is not None:
+        if not isinstance(steps, list):
+            res.add("FAIL", label, "injectSteps must be a list")
+            return
+        for i, step in enumerate(steps):
+            if not isinstance(step, dict):
+                res.add("FAIL", label, "injectSteps[%d] is not an object" % i)
+                return
+            extra = set(step) - ALLOWED_STEP_KEYS
+            if extra:
+                res.add("FAIL", label, "injectSteps[%d] keys not allowed: %s" % (i, ", ".join(sorted(extra))))
+                return
+            sm = step.get("systemMessage")
+            if sm is not None and not isinstance(sm, dict):
+                res.add("FAIL", label, "injectSteps[%d].systemMessage is a bare string "
+                                        "(must be {\"systemMessage\": \"...\"})" % i)
+                return
+            if isinstance(sm, dict):
+                body = sm.get("systemMessage", "")
+                if not isinstance(body, str):
+                    res.add("FAIL", label, "injectSteps[%d].systemMessage.systemMessage is not a string" % i)
+                    return
+    res.add("PASS", label, "result contract OK for %s" % event)
+
+
+def check_source(res, label, script, seen):
+    real_script = os.path.realpath(script)
+    if real_script in seen:
+        return
+    seen.add(real_script)
+    try:
+        with open(real_script, "r", encoding="utf-8", errors="ignore") as f:
+            lines = f.readlines()
+    except OSError as exc:
+        res.add("SKIP", label, "source scan skipped: %s" % exc)
+        return
+    code = "".join(l for l in lines
+                   if not l.lstrip().startswith(("#", "//", "*", "/*")))
+    problems = []
+    if "user_markdown" in code:
+        problems.append("emits metadata.user_markdown (panics 2.32.1)")
+    if re.search(r'printf\s+["\']%b', code):
+        problems.append('printf "%b" on file-derived data (truncates at backslash escapes)')
+    s_name = os.path.basename(real_script)
+    if problems:
+        res.add("FAIL", "%s [source:%s]" % (label, s_name), "; ".join(problems))
+    else:
+        res.add("PASS", "%s [source:%s]" % (label, s_name), "no known source-level trap")
+
+    # Follow delegated sibling scripts referenced via $SCRIPT_DIR/<file> or ./<file>
+    script_dir = os.path.dirname(real_script)
+    for m in re.finditer(r'(?:\$SCRIPT_DIR|\$\{SCRIPT_DIR\}|\.)/([A-Za-z0-9_.-]+\.(?:py|sh|mjs|js))', code):
+        child = os.path.join(script_dir, m.group(1))
+        if os.path.isfile(child):
+            check_source(res, label, child, seen)
+
+
+def run_hook(res, label, hooks_dir, command, event, matcher, timeout, sandbox):
+    variants = payloads_for(event, matcher, sandbox)
+    if not variants:
+        res.add("SKIP", label, "no payload variant matches matcher %r" % matcher)
+        return
+    for vtag, payload in variants:
+        vlabel = "%s [%s]" % (label, vtag)
+        try:
+            proc = subprocess.run(command, shell=True, cwd=hooks_dir, input=json.dumps(payload),
+                                  capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            res.add("FAIL", vlabel, "timed out after %ss" % timeout)
+            continue
+        except Exception as exc:
+            res.add("FAIL", vlabel, "could not run: %s" % exc)
+            continue
+        if proc.returncode != 0:
+            res.add("FAIL", vlabel, "exit %s (stderr: %s)" % (
+                proc.returncode, (proc.stderr or "").strip().splitlines()[-1][:160] if proc.stderr else ""))
+            continue
+        out = (proc.stdout or "").strip()
+        if not out:
+            res.add("PASS", vlabel, "exit 0 (empty stdout)")
+            continue
+        try:
+            doc = json.loads(out)
+        except json.JSONDecodeError as exc:
+            res.add("FAIL", vlabel, "stdout is not valid JSON (%s)" % exc)
+            continue
+        check_contract(res, vlabel, event, doc)
+
+
+def audit_file(res, scope, path, sandbox, seen_scripts):
+    root_label = "%s %s" % (scope, path)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception as exc:
+        res.add("FAIL", root_label, "hooks.json does not parse: %s" % exc)
+        return
+    res.add("PASS", root_label, "hooks.json parses")
+    hooks_dir = os.path.dirname(path)
+
+    for section, events in cfg.items():
+        if not isinstance(events, dict):
+            res.add("FAIL", root_label, "section %r is not an object" % section)
+            continue
+        for event, entries in events.items():
+            if not isinstance(entries, list):
+                res.add("FAIL", root_label, "section %r event %r is not a list" % (section, event))
+                continue
+            for matcher, hook in iter_entries(entries):
+                if hook.get("type") != "command":
+                    continue
+                label = "%s/%s" % (section, event)
+                command = hook.get("command", "")
+                if not command:
+                    res.add("FAIL", label, "command hook without a command")
+                    continue
+                timeout = int(hook.get("timeout") or 10) + 5
+                tokens = command.split()
+                first = tokens[0]
+                direct = first.startswith("./") or first.startswith("/")
+                script = os.path.normpath(os.path.join(hooks_dir, tokens[1] if first in
+                                                       ("python3", "python", "sh", "bash", "zsh", "node") and len(tokens) > 1
+                                                       else first))
+                if not os.path.isfile(script):
+                    res.add("FAIL", label, "script missing: %s" % script)
+                    continue
+                if direct and not os.access(script, os.X_OK):
+                    res.add("FAIL", label, "script not executable: %s" % script)
+                else:
+                    res.add("PASS", label, "script present: %s" % os.path.basename(script))
+                check_source(res, label, script, seen_scripts)
+                run_hook(res, label + " [run]", hooks_dir, command, event, matcher, timeout, sandbox)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("-w", "--workspace", default=os.path.expanduser("~/Documents/Antigravity"))
+    ap.add_argument("-q", "--quiet", action="store_true", help="only print SKIP/FAIL rows")
+    args = ap.parse_args()
+
+    targets = discover(args.workspace)
+    if not targets:
+        print("no hooks.json found (workspace=%s)" % args.workspace)
+        return 1
+
+    res = Result()
+    sandbox = tempfile.mkdtemp(prefix="hook-audit-")
+    try:
+        seen_scripts = set()
+        for scope, path in targets:
+            audit_file(res, scope, path, sandbox, seen_scripts)
+    finally:
+        shutil.rmtree(sandbox, ignore_errors=True)
+
+    width = max(len(r[1]) for r in res.rows)
+    print("=" * 104)
+    for status, where, detail in res.rows:
+        if args.quiet and status == "PASS":
+            continue
+        print("%-4s  %s  %s" % (status, where.ljust(width), detail))
+    print("=" * 104)
+    print("%d checks: %d PASS, %d FAIL, %d SKIP"
+          % (len(res.rows), res.passes, res.failures, res.skips))
+    if res.failures:
+        print("\nFAIL => a hook can break or silently degrade a session. Fix before use.")
+        return 1
+    print("\nAll hook contracts OK.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

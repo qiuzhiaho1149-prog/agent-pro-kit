@@ -1,0 +1,6 @@
+{
+  "name": "code-intel-monitor",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Live GUI monitor sidecar for Code Intelligence (CodeGraph & code-scout)"
+}

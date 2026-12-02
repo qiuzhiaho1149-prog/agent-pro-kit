@@ -1,0 +1,11 @@
+{
+  "context-headroom-guard": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./scripts/context-headroom-guard.sh",
+        "timeout": 5
+      }
+    ]
+  }
+}

@@ -1,0 +1,610 @@
+#!/usr/bin/env python3
+"""Safe Antigravity hygiene CLI & periodic gate: reclaim zombie subagents, stale sidecar events, tmp files, and merged idle worktrees.
+
+Strictly protects all top-level conversations, all running/active conversation trees,
+any unmerged or dirty git worktrees, any path held by a live process, and any ~/.gemini/antigravity/brain/*/scratch directory.
+Defaults to --dry-run unless --apply.
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections import defaultdict
+from datetime import datetime, timezone
+
+TMP_NEVER_DELETE_NAMES = frozenset({
+    "codex-app-tools",
+    "codex-browser-use",
+})
+
+TMP_ALLOW_PREFIXES = (
+    "agy-ctx-headroom-",
+    "agy-ctx-audit-",
+    "agy-plugin-cli-",
+    ".com.openai.codex.",
+    "codex_audit_",
+    "codex_wave",
+    "kira-pstack-",
+    "skills_setup-pstack_",
+    "upstream_pstack_",
+)
+
+
+def dir_size(path: str) -> int:
+    if not os.path.isdir(path) or os.path.islink(path):
+        return 0
+    total = 0
+    for root, _, files in os.walk(path, followlinks=False):
+        for fn in files:
+            try:
+                total += os.path.getsize(os.path.join(root, fn))
+            except OSError:
+                pass
+    return total
+
+
+def entry_size(path: str) -> int:
+    if os.path.islink(path) or os.path.isfile(path):
+        try:
+            return os.lstat(path).st_size
+        except OSError:
+            return 0
+    return dir_size(path)
+
+
+def latest_tree_mtime(path: str) -> float:
+    try:
+        newest = os.lstat(path).st_mtime
+    except OSError:
+        return time.time()
+    if not os.path.isdir(path) or os.path.islink(path):
+        return newest
+    for root, dirs, files in os.walk(path, followlinks=False):
+        for name in dirs + files:
+            try:
+                mt = os.lstat(os.path.join(root, name)).st_mtime
+                if mt > newest:
+                    newest = mt
+            except OSError:
+                pass
+    return newest
+
+
+def db_size(cdir: str, cid: str) -> int:
+    total = 0
+    for suf in (".db", ".db-wal", ".db-shm"):
+        p = os.path.join(cdir, cid + suf)
+        if os.path.exists(p):
+            try:
+                total += os.path.getsize(p)
+            except OSError:
+                pass
+    return total
+
+
+def fmt_gb(n: int) -> str:
+    return f"{n / (1024 ** 3):.2f} GB"
+
+
+def fmt_mb(n: int) -> str:
+    return f"{n / (1024 ** 2):.1f} MB"
+
+
+def parse_timestamp(lmt: object) -> float | None:
+    """Parse ISO-8601 timestamp safely under Python 3.9+, returning None if uninitialized."""
+    if not lmt:
+        return None
+    s = str(lmt).strip()
+    if not s or s.startswith("0001-"):
+        return None
+    s = s.replace("Z", "+00:00")
+    s = re.sub(r"\.(\d+)", lambda m: "." + m.group(1)[:6].ljust(6, "0"), s)
+    try:
+        return datetime.fromisoformat(s).timestamp()
+    except Exception:
+        return None
+
+
+def parse_args() -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="Safe Antigravity hygiene CLI & periodic gate")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", default=True, help="Report only (default)")
+    mode.add_argument("--apply", action="store_true", help="Execute cleanups")
+    ap.add_argument("--limit", type=int, default=0, help="Cap zombie subagent deletions (0 = unlimited)")
+    ap.add_argument("--skip-zombies", action="store_true", help="Skip DeleteConversation RPC zombie cleanup")
+    ap.add_argument("--skip-events", action="store_true", help="Skip pruning stale sidecar event JSONs")
+    ap.add_argument("--prune-tmp", action="store_true", help="Prune allowlisted stale temp files/dirs in /private/tmp and user $TMPDIR")
+    ap.add_argument("--tmp-min-age-hours", type=float, default=24.0, help="Min age in hours for allowlisted temp entries")
+    ap.add_argument("--prune-worktrees", action="store_true", help="Prune clean, already-merged, idle Antigravity subagent worktrees")
+    ap.add_argument("--worktree-min-age-hours", type=float, default=12.0, help="Min age in hours for merged idle worktrees")
+    ap.add_argument("--protect-id", action="append", default=[], help="Additional conversation ID tree to protect (repeatable)")
+    ap.add_argument("--min-age-hours", type=float, default=24.0, help="Min age in hours for non-killed idle subagents")
+    ap.add_argument("--killed-min-age-hours", type=float, default=6.0, help="Min age in hours for killed idle subagents")
+    ap.add_argument("--event-days", type=float, default=3.0, help="Delete sidecar event JSONs older than N days")
+    ap.add_argument("--log-file", default="", help="Append bounded 1-line summary (last 200 lines retained) on --apply")
+    return ap.parse_args()
+
+
+def collect_ancestors(cid: str, parent_map: dict[str, str], out: set[str]) -> None:
+    cur = cid
+    seen: set[str] = set()
+    while cur and cur not in seen:
+        seen.add(cur)
+        out.add(cur)
+        cur = parent_map.get(cur, "")
+
+
+def collect_descendants(cid: str, children_map: dict[str, list[str]], out: set[str]) -> None:
+    visited: set[str] = set()
+    stack = [cid]
+    while stack:
+        cur = stack.pop()
+        if cur in visited:
+            continue
+        visited.add(cur)
+        out.add(cur)
+        for ch in children_map.get(cur, ()):
+            if ch not in visited:
+                stack.append(ch)
+
+
+def delete_conversation_rpc(ls_addr: str, csrf: str, cid: str) -> tuple[bool, int, str]:
+    url = f"http://{ls_addr}/product.v1.ConversationService/DeleteConversation"
+    body = json.dumps({"conversationId": cid}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Connect-Protocol-Version": "1",
+            "x-antigravity-csrf-token": csrf,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return (200 <= resp.status < 300), resp.status, ""
+    except urllib.error.HTTPError as e:
+        return False, e.code, str(e)
+    except Exception as e:
+        return False, 0, str(e)
+
+
+def list_live_process_args() -> str:
+    try:
+        return subprocess.check_output(["ps", "-axo", "args"], text=True, stderr=subprocess.DEVNULL, timeout=5)
+    except Exception:
+        return ""
+
+
+def resolve_tmp_roots() -> list[str]:
+    roots: list[str] = []
+    seen: set[str] = set()
+    candidates = ["/private/tmp"]
+    env_tmp = os.environ.get("TMPDIR", "").strip()
+    if env_tmp:
+        candidates.append(env_tmp)
+    try:
+        darwin_tmp = subprocess.check_output(["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], text=True, timeout=3).strip()
+        if darwin_tmp:
+            candidates.append(darwin_tmp)
+    except Exception:
+        pass
+    for c in candidates:
+        if not c or not os.path.isdir(c):
+            continue
+        real = os.path.realpath(c)
+        if real not in seen:
+            seen.add(real)
+            roots.append(real)
+    return roots
+
+
+def is_allowlisted_tmp_name(name: str) -> bool:
+    if not name or name in TMP_NEVER_DELETE_NAMES:
+        return False
+    return any(name.startswith(pref) for pref in TMP_ALLOW_PREFIXES)
+
+
+def collect_tmp_prune_targets(min_age_hours: float, proc_args: str) -> list[tuple[str, int, bool]]:
+    """Return [(path, size_bytes, is_dir)] for safe allowlisted stale temp items."""
+    cutoff = time.time() - max(0.0, min_age_hours) * 3600.0
+    path_entries = {os.path.realpath(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p}
+    targets: list[tuple[str, int, bool]] = []
+
+    for root in resolve_tmp_roots():
+        try:
+            entries = list(os.scandir(root))
+        except OSError:
+            continue
+        for ent in entries:
+            name = ent.name
+            if not is_allowlisted_tmp_name(name):
+                continue
+            fp = os.path.join(root, name)
+            real_fp = os.path.realpath(fp)
+            if real_fp in path_entries:
+                continue
+            if name in proc_args or real_fp in proc_args:
+                continue
+            is_dir = ent.is_dir(follow_symlinks=False)
+            if is_dir and os.path.exists(os.path.join(fp, ".git")):
+                # Never prune any git clone or worktree via tmp pattern matching.
+                continue
+            if latest_tree_mtime(fp) >= cutoff:
+                continue
+            targets.append((fp, entry_size(fp), is_dir))
+    return targets
+
+
+def git_out(args: list[str], cwd: str) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", cwd, *args],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+        return proc.returncode, proc.stdout.strip()
+    except Exception:
+        return 1, ""
+
+
+def resolve_worktree_main_repo(wt_path: str) -> str:
+    rc, common_dir = git_out(["rev-parse", "--path-format=absolute", "--git-common-dir"], wt_path)
+    if rc != 0 or not common_dir:
+        rc2, rel_common = git_out(["rev-parse", "--git-common-dir"], wt_path)
+        if rc2 != 0 or not rel_common:
+            return ""
+        common_dir = os.path.abspath(os.path.join(wt_path, rel_common))
+    if os.path.basename(common_dir) == ".git":
+        return os.path.dirname(common_dir)
+    return ""
+
+
+def collect_worktree_prune_targets(
+    wt_root: str,
+    active_roots: set[str],
+    min_age_hours: float,
+    proc_args: str,
+) -> tuple[list[tuple[str, str, int]], list[str]]:
+    """Return ([(wt_path, main_repo, bytes)], [skipped_reasons]) for merged, clean, idle worktrees."""
+    if not os.path.isdir(wt_root):
+        return [], []
+    cutoff = time.time() - max(0.0, min_age_hours) * 3600.0
+    targets: list[tuple[str, str, int]] = []
+    skipped: list[str] = []
+
+    try:
+        conv_dirs = sorted(os.scandir(wt_root), key=lambda e: e.name)
+    except OSError:
+        return [], []
+
+    for conv_ent in conv_dirs:
+        if not conv_ent.is_dir(follow_symlinks=False):
+            continue
+        cid = conv_ent.name
+        if cid in active_roots:
+            skipped.append(f"{cid}: active/protected conversation")
+            continue
+        try:
+            wt_entries = sorted(os.scandir(conv_ent.path), key=lambda e: e.name)
+        except OSError:
+            continue
+        for wt_ent in wt_entries:
+            if not wt_ent.is_dir(follow_symlinks=False):
+                continue
+            wt_path = wt_ent.path
+            if wt_path in proc_args or cid in proc_args:
+                skipped.append(f"{cid}/{wt_ent.name}: referenced by live process")
+                continue
+            if not os.path.isfile(os.path.join(wt_path, ".git")):
+                skipped.append(f"{cid}/{wt_ent.name}: not a linked git worktree")
+                continue
+            if latest_tree_mtime(wt_path) >= cutoff:
+                skipped.append(f"{cid}/{wt_ent.name}: newer than {min_age_hours}h")
+                continue
+            rc_st, st_out = git_out(["status", "--porcelain"], wt_path)
+            if rc_st != 0 or st_out:
+                skipped.append(f"{cid}/{wt_ent.name}: dirty or unreadable git status")
+                continue
+            rc_hd, wt_head = git_out(["rev-parse", "HEAD"], wt_path)
+            main_repo = resolve_worktree_main_repo(wt_path)
+            if rc_hd != 0 or not wt_head or not main_repo or not os.path.isdir(main_repo):
+                skipped.append(f"{cid}/{wt_ent.name}: unresolved main repo")
+                continue
+            merged = False
+            for ref in ("HEAD", "main"):
+                rc_mb, _ = git_out(["merge-base", "--is-ancestor", wt_head, ref], main_repo)
+                if rc_mb == 0:
+                    merged = True
+                    break
+            if not merged:
+                skipped.append(f"{cid}/{wt_ent.name}: unmerged commits ({wt_head[:7]})")
+                continue
+            targets.append((wt_path, main_repo, dir_size(wt_path)))
+
+    return targets, skipped
+
+
+def append_bounded_log(log_path: str, line: str, max_lines: int = 200) -> None:
+    if not log_path:
+        return
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(log_path)), exist_ok=True)
+        existing: list[str] = []
+        if os.path.isfile(log_path):
+            with open(log_path, encoding="utf-8", errors="ignore") as fh:
+                existing = fh.read().splitlines()
+        existing.append(line)
+        with open(log_path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(existing[-max_lines:]) + "\n")
+    except OSError:
+        pass
+
+
+def main() -> int:
+    args = parse_args()
+    if args.limit < 0:
+        print("ERROR: --limit must be >= 0", file=sys.stderr)
+        return 2
+
+    do_apply = bool(args.apply)
+    home = os.path.expanduser("~")
+    ag_dir = os.path.join(home, ".gemini", "antigravity")
+    sum_db = os.path.join(ag_dir, "conversation_summaries.db")
+    cdir = os.path.join(ag_dir, "conversations")
+    bdir = os.path.join(ag_dir, "brain")
+    wt_root = os.path.join(ag_dir, "worktrees")
+
+    if not os.path.isfile(sum_db):
+        print(f"ERROR: summary DB not found: {sum_db}", file=sys.stderr)
+        return 1
+
+    conn = sqlite3.connect(f"file:{sum_db}?mode=ro", uri=True)
+    rows = conn.execute(
+        "SELECT conversation_id, parent_conversation_id, nesting_depth, status, killed, last_modified_time, not_fully_idle "
+        "FROM conversation_summaries"
+    ).fetchall()
+    conn.close()
+
+    parent_map: dict[str, str] = {}
+    children_map: dict[str, list[str]] = defaultdict(list)
+    top_level_count = 0
+    active_ids: list[str] = []
+
+    for cid, pid, depth, st, killed, lmt, not_idle in rows:
+        pid_s = pid or ""
+        parent_map[cid] = pid_s
+        if pid_s:
+            children_map[pid_s].append(cid)
+        if depth == 0 or not pid_s:
+            top_level_count += 1
+        if st != "CASCADE_RUN_STATUS_IDLE" or bool(not_idle):
+            active_ids.append(cid)
+
+    active_tree_ids: set[str] = set()
+    for r_id in active_ids:
+        collect_ancestors(r_id, parent_map, active_tree_ids)
+        collect_descendants(r_id, children_map, active_tree_ids)
+
+    env_conv = os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip()
+    seeds = ([env_conv] if env_conv else []) + [s.strip() for s in args.protect_id if s.strip()]
+    for seed in seeds:
+        collect_ancestors(seed, parent_map, active_tree_ids)
+        collect_descendants(seed, children_map, active_tree_ids)
+
+    protected: set[str] = set(active_tree_ids)
+    now = time.time()
+    parsed_rows: list[tuple[str, str, int, int, float | None, bool]] = []
+    for cid, pid, depth, st, killed, lmt, _not_idle in rows:
+        pid_s = pid or ""
+        ts_mod = parse_timestamp(lmt)
+        is_old = False
+        if ts_mod is not None:
+            age_h = (now - ts_mod) / 3600.0
+            is_old = (age_h >= args.min_age_hours) or (killed == 1 and age_h >= args.killed_min_age_hours)
+        if not is_old:
+            collect_ancestors(cid, parent_map, protected)
+        parsed_rows.append((cid, pid_s, int(depth), int(killed or 0), ts_mod, is_old))
+
+    eligible: list[tuple[int, float, str, int, int]] = []
+    if not args.skip_zombies:
+        for cid, pid_s, depth, _killed, ts_mod, is_old in parsed_rows:
+            if depth <= 0 or not pid_s:
+                continue
+            if cid in protected or not is_old or ts_mod is None:
+                continue
+            d_sz = db_size(cdir, cid)
+            b_sz = dir_size(os.path.join(bdir, cid))
+            if d_sz == 0 and b_sz == 0:
+                continue
+            eligible.append((depth, ts_mod, cid, d_sz, b_sz))
+
+    eligible.sort(key=lambda x: (-x[0], x[1]))
+    if args.limit > 0:
+        eligible = eligible[: args.limit]
+
+    reclaim_db = sum(x[3] for x in eligible)
+    reclaim_brain = sum(x[4] for x in eligible)
+
+    event_cutoff = now - args.event_days * 86400.0
+    event_dirs = [
+        os.path.join(ag_dir, "sidecar_data", "code-intel", "monitor", "events"),
+        os.path.join(ag_dir, "sidecar_data", "swarm", "swarm_board", "events"),
+    ]
+    stale_events: list[tuple[str, int]] = []
+    if not args.skip_events:
+        for ed in event_dirs:
+            if not os.path.isdir(ed):
+                continue
+            for fp in glob.glob(os.path.join(ed, "*.json")):
+                try:
+                    st_f = os.stat(fp)
+                    if st_f.st_mtime < event_cutoff:
+                        stale_events.append((fp, st_f.st_size))
+                except OSError:
+                    pass
+    reclaim_events = sum(x[1] for x in stale_events)
+
+    proc_args = list_live_process_args() if (args.prune_tmp or args.prune_worktrees) else ""
+    tmp_targets = collect_tmp_prune_targets(args.tmp_min_age_hours, proc_args) if args.prune_tmp else []
+    reclaim_tmp = sum(x[1] for x in tmp_targets)
+
+    wt_targets, wt_skipped = (
+        collect_worktree_prune_targets(wt_root, active_tree_ids, args.worktree_min_age_hours, proc_args)
+        if args.prune_worktrees
+        else ([], [])
+    )
+    reclaim_wt = sum(x[2] for x in wt_targets)
+
+    print(f"=== antigravity-hygiene ({'APPLY' if do_apply else 'DRY-RUN'}) ===")
+    print(f"protected_top_level: {top_level_count}")
+    print(f"protected_running:   {len(active_ids)}")
+    print(f"protected_tree_ids:  {len(protected)}")
+    print(
+        f"eligible_zombies:    {len(eligible)} "
+        f"(db={fmt_gb(reclaim_db)}, brain={fmt_gb(reclaim_brain)}, total={fmt_gb(reclaim_db + reclaim_brain)})"
+    )
+    print(f"stale_sidecar_evts:  {len(stale_events)} ({fmt_mb(reclaim_events)})")
+    if args.prune_tmp:
+        print(f"stale_tmp_items:     {len(tmp_targets)} ({fmt_mb(reclaim_tmp)})")
+    if args.prune_worktrees:
+        print(f"prunable_worktrees:  {len(wt_targets)} ({fmt_gb(reclaim_wt)})")
+        for sk in wt_skipped[:8]:
+            print(f"  wt_kept: {sk}")
+
+    del_ok = 0
+    del_err = 0
+    evt_ok = 0
+    tmp_ok = 0
+    wt_ok = 0
+    zombie_skip_reason = ""
+
+    if do_apply:
+        ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+        csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
+        last_deleted: list[str] = []
+        consec_err = 0
+        if args.skip_zombies:
+            zombie_skip_reason = "--skip-zombies"
+        elif eligible and (not ls_addr or not csrf):
+            # Inside launchd / standalone shell, LS RPC credentials are absent; do not abort non-RPC hygiene.
+            zombie_skip_reason = "no LS RPC env"
+        else:
+            for _, _, cid, _, _ in eligible:
+                ok, code, err_msg = delete_conversation_rpc(ls_addr, csrf, cid)
+                if ok:
+                    del_ok += 1
+                    consec_err = 0
+                    if len(last_deleted) < 5:
+                        last_deleted.append(cid)
+                else:
+                    del_err += 1
+                    consec_err += 1
+                    print(f"  WARN DeleteConversation({cid}) failed: http={code} {err_msg}", file=sys.stderr)
+                    if consec_err > 5:
+                        print("ABORT: >5 consecutive HTTP errors during DeleteConversation", file=sys.stderr)
+                        break
+
+        skip_reason = ""
+        if args.skip_events:
+            skip_reason = "--skip-events"
+        elif args.limit > 0:
+            skip_reason = "--limit > 0 (staged run)"
+        elif del_err > 0 or consec_err > 5:
+            skip_reason = "RPC errors during DeleteConversation"
+        else:
+            for fp, _ in stale_events:
+                try:
+                    os.unlink(fp)
+                    evt_ok += 1
+                except OSError:
+                    pass
+
+        for fp, _sz, is_dir in tmp_targets:
+            try:
+                if is_dir:
+                    shutil.rmtree(fp, ignore_errors=False)
+                else:
+                    os.unlink(fp)
+                tmp_ok += 1
+            except OSError:
+                pass
+
+        pruned_repos: set[str] = set()
+        for wt_path, main_repo, _sz in wt_targets:
+            rc, _ = git_out(["worktree", "remove", wt_path], main_repo)
+            if rc == 0:
+                wt_ok += 1
+                pruned_repos.add(main_repo)
+            parent_conv_dir = os.path.dirname(wt_path)
+            try:
+                if os.path.isdir(parent_conv_dir) and not os.listdir(parent_conv_dir):
+                    os.rmdir(parent_conv_dir)
+            except OSError:
+                pass
+        for repo in sorted(pruned_repos):
+            git_out(["worktree", "prune"], repo)
+
+        z_note = f" (skipped: {zombie_skip_reason})" if zombie_skip_reason else f" (err={del_err})"
+        print(f"applied_zombies_ok:  {del_ok}{z_note}")
+        if last_deleted:
+            print(f"sample_deleted_ids:  {', '.join(last_deleted)}")
+        if skip_reason:
+            print(f"applied_events_ok:   0 (skipped: {skip_reason}; stale={len(stale_events)})")
+        else:
+            print(f"applied_events_ok:   {evt_ok}")
+        if args.prune_tmp:
+            print(f"applied_tmp_ok:      {tmp_ok}/{len(tmp_targets)}")
+        if args.prune_worktrees:
+            print(f"applied_worktrees_ok:{wt_ok}/{len(wt_targets)}")
+
+    wt_after_bytes = dir_size(wt_root)
+    gate_issues: list[str] = []
+    if wt_after_bytes > 2 * 1024 ** 3:
+        gate_issues.append(f"worktrees={fmt_gb(wt_after_bytes)}>2GB")
+    remaining_tmp = len(tmp_targets) - tmp_ok if do_apply else len(tmp_targets)
+    if args.prune_tmp and remaining_tmp > 500:
+        gate_issues.append(f"stale_tmp={remaining_tmp}>500")
+    gate_status = f"HYGIENE_GATE_WARN ({'; '.join(gate_issues)})" if gate_issues else f"HYGIENE_GATE_OK (worktrees={fmt_gb(wt_after_bytes)})"
+    print(f"hygiene_gate:        {gate_status}")
+
+    if do_apply and args.log_file:
+        ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        append_bounded_log(
+            args.log_file,
+            f"{ts} zombies={del_ok}/{len(eligible)} events={evt_ok}/{len(stale_events)} "
+            f"tmp={tmp_ok}/{len(tmp_targets)} worktrees={wt_ok}/{len(wt_targets)} {gate_status}",
+        )
+
+    # Read-only oversized scratch report (>200 MB), NEVER delete
+    oversized_scratch: list[tuple[int, str]] = []
+    if os.path.isdir(bdir):
+        for d in os.listdir(bdir):
+            sp = os.path.join(bdir, d, "scratch")
+            if os.path.isdir(sp):
+                sz = dir_size(sp)
+                if sz > 200 * 1024 * 1024:
+                    oversized_scratch.append((sz, sp))
+    if oversized_scratch:
+        print("oversized_scratch_readonly (>200 MB, untouched):")
+        for sz, sp in sorted(oversized_scratch, reverse=True):
+            print(f"  {fmt_mb(sz):>9s} | {sp}")
+
+    return 3 if (do_apply and del_err > 0) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,44 @@
+{
+  "codegraph-isolation-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "call_mcp_tool|mcp_code-intel_codegraph|run_command|define_subagent|read_file|invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/codegraph-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "codegraph-auto-sync": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./scripts/codegraph-lifecycle.sh",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./scripts/codegraph-lifecycle.sh",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/codegraph-lifecycle.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
