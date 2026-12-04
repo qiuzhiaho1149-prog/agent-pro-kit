@@ -20,7 +20,7 @@ Cold official library: `~/.gemini/config/pstack-official/` (`59` skills, `22` pl
 - **Read-Only Auditors (`independent-evaluator`, `interrogate`, `-s read-only`)**: Strictly obey Breaker 3; keep Plain Speech and P0 run-proof rigor.
 - **Scoped Execution / Recon Subagents (`self`, `code-scout`, `/swarm` workers)**:
   - Skip top-level orchestration (`poteto-mode` playbooks, unsolicited `sharpen` interviews, nested `swarm`/`arena`, extra review rounds per `poteto-mode/worker.md`), UNLESS the brief delegates an independent sub-project.
-  - Activate matching `<skills>` (`optical-sdf-ui`, `protagonist-story-site`, `codebase-architecture`, `unslop`) AND cold skills (`~/.gemini/config/pstack-official/skills/<name>/SKILL.md`) on demand:
+  - Activate matching `<skills>` (`ui-director`, `optical-sdf-ui`, `protagonist-story-site`, `codebase-architecture`, `unslop`) AND cold skills (`~/.gemini/config/pstack-official/skills/<name>/SKILL.md`) on demand:
     - TS/TSX: `typescript-best-practices`, `principle-type-system-discipline`
     - Bug/Refactor/State: `principle-fix-root-causes`, `principle-attack-the-premise`, `principle-laziness-protocol`, `principle-model-the-domain`, `principle-boundary-discipline`, `principle-subtract-before-you-add`, `principle-prove-it-works`
     - Tests/Blast/Comments/Concurrency: `tdd`, `principle-test-behavior-not-implementation`, `blast-radius`, `no-comments`, `principle-make-operations-idempotent`, `principle-separate-before-serializing-shared-state`, `statechart`

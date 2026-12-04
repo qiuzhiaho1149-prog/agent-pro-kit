@@ -74,6 +74,7 @@ rm -rf \
   "$GEMINI_CFG/plugins/core-harness" \
   "$GEMINI_CFG/plugins/code-intel" \
   "$GEMINI_CFG/plugins/pstack" \
+  "$GEMINI_CFG/skills/ui-director" \
   "$GEMINI_CFG/skills/optical-sdf-ui" \
   "$GEMINI_CFG/skills/protagonist-story-site" \
   "$GEMINI_CFG/skills/product-prd" \
@@ -87,7 +88,7 @@ from pathlib import Path
 for item in Path(sys.argv[1]).iterdir():
     if item.is_symlink():
         tgt = os.readlink(item)
-        if "pstack-official/skills" in tgt or tgt.endswith("/skills/product-prd"):
+        if "pstack-official/skills" in tgt or ".gemini/config/skills/" in tgt or tgt.endswith("/skills/product-prd"):
             item.unlink()
 PY
 fi

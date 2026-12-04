@@ -57,7 +57,13 @@ prd_dir = gcfg / "plugins" / "pstack" / "playbooks" / "product-prd"
 assert (prd_dir / "PLAYBOOK.md").is_file(), "Missing plugins/pstack/playbooks/product-prd/PLAYBOOK.md"
 for ref in ("brownfield-audit.md", "hardware-cloud.md", "agent-memory.md", "review-and-retro.md"):
     assert (prd_dir / "references" / ref).is_file(), f"Missing product-prd reference: {ref}"
-print(f"PASS shared core ({len(cold_skills)} cold craft skills + nested product-prd + 4 refs)")
+
+ui_dir = gcfg / "skills" / "ui-director"
+assert (ui_dir / "SKILL.md").is_file(), "Missing skills/ui-director/SKILL.md"
+for uref in ("genre-profiles.md", "audit.md"):
+    assert (ui_dir / "references" / uref).is_file(), f"Missing ui-director reference: {uref}"
+assert (ui_dir / "scripts" / "ui-probe.js").is_file(), "Missing ui-director/scripts/ui-probe.js"
+print(f"PASS shared core ({len(cold_skills)} cold craft skills + nested product-prd + ui-director)")
 
 any_target = False
 
@@ -115,7 +121,9 @@ if agents.is_file():
     for lk in pstack_links:
         assert (lk / "SKILL.md").is_file(), f"Broken codex skill symlink: {lk}"
     assert not (codex_skills / "product-prd").exists(), "Deprecated ~/.codex/skills/product-prd link still exists"
-    print(f"PASS Codex alignment (AGENTS.md pure ASCII, {len(pstack_links)} pstack links, product-prd nested in poteto-mode)")
+    for extra in ("ui-director", "optical-sdf-ui", "protagonist-story-site"):
+        assert (codex_skills / extra / "SKILL.md").is_file(), f"Missing codex skill: {extra}"
+    print(f"PASS Codex alignment (AGENTS.md pure ASCII, {len(pstack_links)} pstack + 3 UI links)")
 
 # 3. Claude Code checks (when installed)
 claude_md = home / ".claude" / "CLAUDE.md"
@@ -144,10 +152,10 @@ if claude_md.is_file():
     assert len(pstack_links) >= 59, f"Expected >=59 claude skill links, got {len(pstack_links)}"
     for lk in pstack_links:
         assert (lk / "SKILL.md").is_file(), f"Broken claude skill symlink: {lk}"
-    for extra in ("optical-sdf-ui", "protagonist-story-site"):
+    for extra in ("ui-director", "optical-sdf-ui", "protagonist-story-site"):
         assert (claude_skills / extra / "SKILL.md").is_file(), f"Missing claude skill: {extra}"
     assert not (claude_skills / "product-prd").exists(), "Deprecated ~/.claude/skills/product-prd still exists"
-    print(f"PASS Claude Code alignment (CLAUDE.md + rules + 2 agents + {len(pstack_links)} pstack + 2 UI skills)")
+    print(f"PASS Claude Code alignment (CLAUDE.md + rules + 2 agents + {len(pstack_links)} pstack + 3 UI skills)")
 
 assert any_target, "No installed target (Antigravity, Codex, or Claude Code) found under HOME"
 PY

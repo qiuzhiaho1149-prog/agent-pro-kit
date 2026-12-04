@@ -14,7 +14,7 @@ Shared cold library: `~/.gemini/config/pstack-official/` (`59` skills, `22` play
 ## 2. Subagent / Worker Routing (Keep Craft Quality, Block Nesting)
 
 - **Scoped Workers**: Skip top-level orchestration (`poteto-mode` playbooks, unsolicited `sharpen` interviews, nested `swarm`/`arena`, extra review rounds per `poteto-mode/worker.md`), UNLESS the brief delegates an independent sub-project. Activate matching craft skills (`~/.claude/skills/<name>/SKILL.md`) on demand:
-  - Custom visual UI: `optical-sdf-ui`, `protagonist-story-site`
+  - Custom visual UI: `ui-director`, `optical-sdf-ui`, `protagonist-story-site`
   - TS/TSX: `typescript-best-practices`, `principle-type-system-discipline`
   - Bug/Refactor/State: `principle-fix-root-causes`, `principle-attack-the-premise`, `principle-laziness-protocol`, `principle-model-the-domain`, `principle-boundary-discipline`, `principle-subtract-before-you-add`, `principle-prove-it-works`
   - Tests/Blast/Comments/Concurrency: `tdd`, `principle-test-behavior-not-implementation`, `blast-radius`, `no-comments`, `principle-make-operations-idempotent`, `principle-separate-before-serializing-shared-state`, `statechart`

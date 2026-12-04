@@ -187,7 +187,7 @@ rm -rf "$GEMINI_CFG/plugins/pstack/playbooks/product-prd"
 cp -R "$SCRIPT_DIR/antigravity/plugins/pstack/playbooks/product-prd" \
   "$GEMINI_CFG/plugins/pstack/playbooks/product-prd"
 
-for sname in optical-sdf-ui protagonist-story-site; do
+for sname in ui-director optical-sdf-ui protagonist-story-site; do
   rm -rf "$GEMINI_CFG/skills/$sname"
   cp -R "$SCRIPT_DIR/antigravity/skills/$sname" "$GEMINI_CFG/skills/$sname"
 done
@@ -306,23 +306,24 @@ PY
   fi
 fi
 
-# 4. Codex alignment (AGENTS.md, pstack-models.md, 59 skill symlinks)
+# 4. Codex alignment (AGENTS.md, pstack-models.md, 59 + 3 UI skill symlinks)
 if [[ "$INSTALL_CODEX" -eq 1 ]]; then
   mkdir -p "$HOME/.codex/skills"
   cp "$SCRIPT_DIR/codex/AGENTS.md" "$HOME/.codex/AGENTS.md"
   cp "$SCRIPT_DIR/codex/pstack-models.md" "$HOME/.codex/pstack-models.md"
 
-  "$PY_BIN" - "$HOME/.codex/skills" "$GEMINI_CFG/pstack-official/skills" <<'PY'
+  "$PY_BIN" - "$HOME/.codex/skills" "$GEMINI_CFG/pstack-official/skills" "$GEMINI_CFG/skills" <<'PY'
 import os, sys
 from pathlib import Path
 
 codex_skills = Path(sys.argv[1])
 official_skills = Path(sys.argv[2])
+extra_skills = Path(sys.argv[3])
 
 for item in codex_skills.iterdir():
     if item.is_symlink():
         target = os.readlink(item)
-        if "pstack-official/skills" in target:
+        if "pstack-official/skills" in target or ".gemini/config/skills/" in target:
             item.unlink()
 
 for skill_dir in sorted(official_skills.iterdir()):
@@ -333,6 +334,16 @@ for skill_dir in sorted(official_skills.iterdir()):
         if link.is_symlink():
             link.unlink()
         link.symlink_to(skill_dir)
+
+for sname in ("ui-director", "optical-sdf-ui", "protagonist-story-site"):
+    src = extra_skills / sname
+    if src.is_dir() and (src / "SKILL.md").is_file():
+        link = codex_skills / sname
+        if link.exists() and not link.is_symlink():
+            continue
+        if link.is_symlink():
+            link.unlink()
+        link.symlink_to(src)
 
 prd_link = codex_skills / "product-prd"
 if prd_link.is_symlink():
@@ -372,7 +383,7 @@ for skill_dir in sorted(official_skills.iterdir()):
             link.unlink()
         link.symlink_to(skill_dir)
 
-for sname in ("optical-sdf-ui", "protagonist-story-site"):
+for sname in ("ui-director", "optical-sdf-ui", "protagonist-story-site"):
     src = extra_skills / sname
     if src.is_dir() and (src / "SKILL.md").is_file():
         link = claude_skills / sname
