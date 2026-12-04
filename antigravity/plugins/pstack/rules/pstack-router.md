@@ -12,7 +12,8 @@ Cold official library: `~/.gemini/config/pstack-official/` (`59` skills, `22` pl
 - **Plain Speech Default (`bro` + `unslop`)**: Apply to EVERY reply, including Direct Pass: plain human language, one idea per sentence, concrete mechanisms/numbers, zero filler or AI buzzwords; use `bro/SKILL.md` to simplify dense text and `unslop/SKILL.md` before shipping docs/PRDs.
 - **Direct Pass (0 reads)**: Q&A, status/git/log lookup, or obvious single-file edits -> act and verify directly.
 - **Clarity Gate**: Ambiguous/broad goals or prompt/scope refinement -> read `pstack-official/skills/sharpen/SKILL.md` (or `reframe` / `in-your-own-words`) before building or drafting.
-- **Complex Front Door (`poteto-mode`)**: Multi-file changes, architecture/foundations, unknown bugs, perf tuning, dynamic UI/visual parity, deep forensics, complex PRDs/specs/roadmaps, or overnight runs -> read `pstack-official/skills/poteto-mode/SKILL.md` + `pstack-adapters/antigravity.md` + `pstack-models.md`. Let `poteto-mode` choose playbooks and internal skills.
+- **Product / PRD / Feature Ideation**: Feature pitches, PRDs, product resets/redesigns, hardware-cloud or agent-memory mechanisms -> read `~/.gemini/config/skills/product-prd/SKILL.md` FIRST (divergent co-founder pitch before spec; suspends `poteto-mode` smallest-change and `technical-writing` dry-doc defaults).
+- **Complex Front Door (`poteto-mode`)**: Multi-file changes, architecture/foundations, unknown bugs, perf tuning, dynamic UI/visual parity, deep forensics, engineering specs/roadmaps, or overnight runs -> read `pstack-official/skills/poteto-mode/SKILL.md` + `pstack-adapters/antigravity.md` + `pstack-models.md`. Let `poteto-mode` choose playbooks and internal skills.
 - **Standalone Shortcuts**: `bro`, `unslop`, `ketchup`, `recall`, `correct` (>=2x bug), `interrogate`, `blast-radius`.
 
 ## 2. Subagent / Worker Routing (Keep Craft Quality, Block Nesting)
@@ -26,7 +27,7 @@ Cold official library: `~/.gemini/config/pstack-official/` (`59` skills, `22` pl
     - Tests/Blast/Comments/Concurrency: `tdd`, `principle-test-behavior-not-implementation`, `blast-radius`, `no-comments`, `principle-make-operations-idempotent`, `principle-separate-before-serializing-shared-state`, `statechart`
     - Perf: `benchmark-checklist`, `principle-explain-the-number`
     - Recon/Arch: `how`, `why`, `teach`, `architect`
-    - PRDs/Specs/Docs/UX: `technical-writing`, `unslop`, `principle-experience-first`, `principle-redesign-from-first-principles`
+    - PRDs/Specs/Docs/UX: `product-prd`, `technical-writing`, `unslop`, `principle-experience-first`, `principle-redesign-from-first-principles`
 
 ## 3. Four Hard Anti-Infinite-Loop Circuit Breakers
 

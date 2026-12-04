@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import List, Optional, Set, Tuple
 
-# Manifests for languages indexed by CodeGraph v1.6.2 (excludes Makefile/mix.exs)
+# Manifests for languages indexed by CodeGraph v1.6.7 (excludes Makefile/mix.exs)
 MANIFEST_NAMES = {
     "package.json", "pyproject.toml", "Cargo.toml", "go.mod",
     "requirements.txt", "setup.py", "tsconfig.json", "jsconfig.json",
@@ -23,7 +23,7 @@ MANIFEST_NAMES = {
     "Gemfile", "composer.json", "pubspec.yaml", "flake.nix",
 }
 
-# Primary source-code extensions from CodeGraph v1.6.2 grammars.js EXTENSION_MAP
+# Primary source-code extensions from CodeGraph v1.6.7 grammars.js EXTENSION_MAP
 INIT_CODE_EXTS = {
     ".ts", ".tsx", ".mts", ".cts", ".ets",
     ".js", ".mjs", ".cjs", ".xsjs", ".xsjslib", ".jsx",
@@ -277,6 +277,7 @@ env = os.environ.copy()
 env["CODEGRAPH_TELEMETRY"] = "0"
 env["DO_NOT_TRACK"] = "1"
 env["CODEGRAPH_NO_UPDATE_CHECK"] = "1"
+env["CODEGRAPH_SYNTH_MIN_INTERVAL_MS"] = "30000"
 
 init_flock_path, init_gate_path, sync_flock_path, sync_gate_path = ws_lock_paths(ws)
 

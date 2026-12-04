@@ -28,7 +28,7 @@ const PYTHON_BIN = existsSync('/usr/bin/python3') ? '/usr/bin/python3' : 'python
 
 const ID_RE = /^[0-9a-f-]{8,}$/i;
 const OBSERVER_WORKER_RE = /^(?:narrator|monitor)(?:-\d+)?$/i;
-const CG_CLI_QUERY_RE = /(?:^|[\s/&|;()"'])codegraph(?:\.js)?\s+(?:explore|callers|callees|impact|node|query|search|files|affected|context|status)\b/i;
+const CG_CLI_QUERY_RE = /(?:^|[\s/&|;()"'])codegraph(?:\.js)?\s+(?:explore|callers|callees|impact|implementations|cycles|node|query|search|files|affected|context|status)\b/i;
 const TAIL_BYTES = 512 * 1024;
 const TURN_STALL_MS = 90 * 1000;
 const DISK_STALL_MS = 55 * 1000;

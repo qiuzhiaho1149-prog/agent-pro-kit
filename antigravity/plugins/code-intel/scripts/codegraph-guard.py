@@ -25,9 +25,9 @@ F_GETPATH = 50  # macOS fcntl F_GETPATH
 
 QUERY_SUBCMDS = {
     "explore", "query", "search", "node", "callers", "callees", "impact", "files",
-    "context", "affected",
+    "context", "affected", "implementations",
 }
-DIR_SUBCMDS = {"init", "uninit", "index", "sync", "status", "recreate", "unlock", "ui", "serve", "daemon"}
+DIR_SUBCMDS = {"init", "uninit", "index", "sync", "status", "recreate", "unlock", "ui", "serve", "daemon", "cycles"}
 SAFE_SUBCMDS = {"version", "help", "telemetry", "daemons"}
 
 PATH_VALUE_FLAGS = {"-p", "--project", "--path"}

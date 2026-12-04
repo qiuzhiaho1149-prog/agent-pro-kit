@@ -75,6 +75,7 @@ rm -rf \
   "$GEMINI_CFG/plugins/pstack" \
   "$GEMINI_CFG/skills/optical-sdf-ui" \
   "$GEMINI_CFG/skills/protagonist-story-site" \
+  "$GEMINI_CFG/skills/product-prd" \
   "$HOME/.local/bin/antigravity-hook-check" \
   "$HOME/.local/bin/antigravity-hygiene"
 
@@ -83,8 +84,10 @@ if [[ -d "$HOME/.codex/skills" ]]; then
 import os, sys
 from pathlib import Path
 for item in Path(sys.argv[1]).iterdir():
-    if item.is_symlink() and "pstack-official/skills" in os.readlink(item):
-        item.unlink()
+    if item.is_symlink():
+        tgt = os.readlink(item)
+        if "pstack-official/skills" in tgt or tgt.endswith("/skills/product-prd"):
+            item.unlink()
 PY
 fi
 

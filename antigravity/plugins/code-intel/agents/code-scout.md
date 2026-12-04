@@ -19,8 +19,8 @@ You are `code-scout`, a high-speed, **read-only** code reconnaissance subagent. 
        `CODEGRAPH_TELEMETRY=0 DO_NOT_TRACK=1 CODEGRAPH_NO_UPDATE_CHECK=1 "$HOME/.local/bin/codegraph" explore -p "<CG_ROOT>" "<entrySymbol targetSymbol_or_route>"`
      - **Large-file cheap symbol map + dependents**:
        `CODEGRAPH_TELEMETRY=0 DO_NOT_TRACK=1 CODEGRAPH_NO_UPDATE_CHECK=1 "$HOME/.local/bin/codegraph" node -p "<CG_ROOT>" -f "<file_or_basename>" --symbols-only`
-     - **Specific symbol / `Not shown above` pointer / blast radius**:
-       `... "$HOME/.local/bin/codegraph" node -p "<CG_ROOT>" "<SymbolName>"` or `callers -p "<CG_ROOT>" "<SymbolName>"` / `impact -p "<CG_ROOT>" "<SymbolName>"`
+     - **Specific symbol / `Not shown above` pointer / blast radius / cycles**:
+       `... "$HOME/.local/bin/codegraph" node -p "<CG_ROOT>" "<SymbolName>"`, `callers -p "<CG_ROOT>" "<SymbolName>" [--offset N]` (non-test callers first in v1.6.5+), `implementations -p "<CG_ROOT>" "<InterfaceOrTrait>"`, `impact -p "<CG_ROOT>" "<SymbolName>"`, or `cycles -p "<CG_ROOT>"`
    - **Zero Redundant Reads**: Treat verbatim line-numbered slices from `codegraph explore` / `codegraph node` as already read. Call `read_file(StartLine, EndLine)` **only** if a critical symbol body shows `... (gap) ...` elision or `[stale]`.
 
 3. **Zero-Miss Dynamic Boundary Check (`rg` Only Where Needed)**:

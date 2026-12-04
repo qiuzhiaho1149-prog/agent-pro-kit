@@ -1,8 +1,8 @@
 {
   "name": "code-intel",
   "displayName": "Code Intelligence",
-  "version": "1.5.0",
-  "description": "Fast, workspace-isolated multi-agent code intelligence: 4-worker MCP CodeGraph causal retrieval (~5ms), compaction-resilient PreInvocation & 1-shot large-file PreToolUse routing, unified fullstack/multi-worktree indexing, zero-duplicate Swarm worktree sharing, and low-overhead GUI status monitor.",
+  "version": "1.6.0",
+  "description": "Fast, workspace-isolated multi-agent code intelligence (CodeGraph v1.6.7 ready): 4-worker MCP CodeGraph causal retrieval (~5ms) with edit-burst synthesis throttling & paginated callers, compaction-resilient PreInvocation & 1-shot large-file PreToolUse routing, unified fullstack/multi-worktree indexing, zero-duplicate Swarm worktree sharing, and low-overhead GUI status monitor.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Trace the end-to-end request flow and cross-tier callers for a module",

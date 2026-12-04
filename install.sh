@@ -60,13 +60,12 @@ if [[ -z "$PY_BIN" ]]; then
   exit 1
 fi
 
-CODEGRAPH_BIN="$(command -v codegraph 2>/dev/null || true)"
-if [[ -z "$CODEGRAPH_BIN" ]]; then
-  if [[ -x "$HOME/.local/bin/codegraph" ]]; then
-    CODEGRAPH_BIN="$HOME/.local/bin/codegraph"
-  elif [[ -x "$HOME/.codegraph/current/bin/codegraph" ]]; then
-    CODEGRAPH_BIN="$HOME/.codegraph/current/bin/codegraph"
-  else
+CODEGRAPH_BIN=""
+if [[ -x "$HOME/.codegraph/current/bin/codegraph" ]]; then
+  CODEGRAPH_BIN="$HOME/.codegraph/current/bin/codegraph"
+else
+  CODEGRAPH_BIN="$(command -v codegraph 2>/dev/null || true)"
+  if [[ -z "$CODEGRAPH_BIN" ]]; then
     CODEGRAPH_BIN="$HOME/.local/bin/codegraph"
   fi
 fi
@@ -137,7 +136,7 @@ for pname in core-harness code-intel pstack; do
   cp -R "$SCRIPT_DIR/antigravity/plugins/$pname" "$GEMINI_CFG/plugins/$pname"
 done
 
-for sname in optical-sdf-ui protagonist-story-site; do
+for sname in optical-sdf-ui protagonist-story-site product-prd; do
   rm -rf "$GEMINI_CFG/skills/$sname"
   cp -R "$SCRIPT_DIR/antigravity/skills/$sname" "$GEMINI_CFG/skills/$sname"
 done
@@ -171,6 +170,13 @@ chmod +x "$LOCAL_BIN/antigravity-hook-check" "$LOCAL_BIN/antigravity-hygiene"
 CODEX_APP_BIN="/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
 if [[ -x "$CODEX_APP_BIN" && ! -e "$LOCAL_BIN/codex" && ! -L "$LOCAL_BIN/codex" ]]; then
   ln -s "$CODEX_APP_BIN" "$LOCAL_BIN/codex"
+fi
+
+if [[ -x "$HOME/.codegraph/current/bin/codegraph" && ! -e "$LOCAL_BIN/codegraph" && ! -L "$LOCAL_BIN/codegraph" ]]; then
+  ln -s "$HOME/.codegraph/current/bin/codegraph" "$LOCAL_BIN/codegraph"
+fi
+if [[ -L "$LOCAL_BIN/codegraph" ]]; then
+  CODEGRAPH_BIN="$LOCAL_BIN/codegraph"
 fi
 
 # 4. Safely register plugins in ~/.gemini/config/config.json (preserving 0600 & user settings)
@@ -253,6 +259,14 @@ for skill_dir in sorted(official_skills.iterdir()):
         if link.is_symlink():
             link.unlink()
         link.symlink_to(skill_dir)
+
+prd_skill = official_skills.parent.parent / "skills" / "product-prd"
+if prd_skill.is_dir() and (prd_skill / "SKILL.md").is_file():
+    prd_link = codex_skills / "product-prd"
+    if prd_link.is_symlink():
+        prd_link.unlink()
+    if not prd_link.exists():
+        prd_link.symlink_to(prd_skill)
 PY
 fi
 
