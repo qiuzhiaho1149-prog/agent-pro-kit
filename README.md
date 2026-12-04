@@ -1,6 +1,6 @@
 # Agent Pro Kit — Antigravity / Codex / Claude Code 全局工程套件
 
-一条命令把整套**全局工程宪法、官方 `pstack v0.15.50`（59 个技能 / 22 套剧本 / 24 条原则）、嵌套式按需缩放 `product-prd`、CodeGraph 代码图谱、`80% / 88%` `/compact` 上下文守卫、4 条防审计死循环熔断，以及 macOS 12h 垃圾清理**安装到 **Antigravity、Codex 和 Claude Code**。
+一条命令把整套**全局工程宪法、官方 `pstack v0.15.50`（59 个技能 / 22 套剧本 / 24 条原则）、嵌套式按需缩放 `product-prd`、`ui-director` 视觉导演、CodeGraph 代码图谱、4 条防审计死循环熔断，以及 macOS 12h 垃圾清理**安装到 **Antigravity、Codex 和 Claude Code**。
 
 所有个人路径、项目名、密钥和历史会话已彻底剥离；脚本支持幂等重跑、安装前自动备份原配置，并随时支持一键卸载回滚。
 
@@ -44,7 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/qiuzhiaho1149-prog/agent-pro-kit/ma
 | 端 | 安装位置与产物 | 说明 |
 | :--- | :--- | :--- |
 | **共享底座** | `~/.gemini/config/pstack-official/`、`pstack-adapters/`、`plugins/pstack/playbooks/product-prd/`、`skills/{ui-director,optical-sdf-ui,protagonist-story-site}/` | 官方 `pstack v0.15.50`（MIT）+ 嵌套 `product-prd` 剧本（Tier 1–3 自适应）+ `ui-director`（通用 UI/UX 视觉导演与反 AI 塑料感，内置 `scripts/ui-probe.js` 机器质检）+ WebGL/官网专项技能 |
-| **Antigravity** | `~/.gemini/config/GEMINI.md`、`plugins/{core-harness,code-intel,pstack}`、`~/.local/bin/antigravity-{hook-check,hygiene}`、macOS LaunchAgent | 8 行精简宪法、`80%/88%` `/compact` 提醒守卫、`independent-evaluator` 盲审代理、CodeGraph `v1.6.7` 图谱适配器与 12h 定时清理 |
+| **Antigravity** | `~/.gemini/config/GEMINI.md`、`plugins/{core-harness,code-intel,pstack}`、`~/.local/bin/antigravity-{hook-check,hygiene}`、macOS LaunchAgent | 8 行精简宪法、`independent-evaluator` 盲审代理（零噪音 Hook，完全交给原生自动压缩不打断长循环）、CodeGraph `v1.6.7` 图谱适配器与 12h 定时清理 |
 | **Codex** | `~/.codex/AGENTS.md`、`~/.codex/pstack-models.md`、`~/.codex/skills/*`（59 条官方软链） | 纯英文 `AGENTS.md`、同源 `pstack` 语义前门、说人话规范与 4 条防死循环熔断 |
 | **Claude Code** | `~/.claude/CLAUDE.md`、`~/.claude/rules/{pstack-router.md,pstack-models.md}`、`~/.claude/agents/{independent-evaluator.md,comment-sicko.md}`、`~/.claude/skills/*`（59+2 条软链） | 映射 Claude Code 原生 `Read`/`Grep`/`Glob`/`Bash`/`Agent` 与 `opus`/`sonnet`/`haiku` 档位，只读审计强制单向隔离 |
 

@@ -1,8 +1,8 @@
 {
   "name": "core-harness",
   "displayName": "Core Agent Harness",
-  "version": "1.5.0",
-  "description": "Domain-neutral meta-harness pairing with ~/.gemini/config/GEMINI.md and deduped against official pstack: conditional source-code modularity rules, run-proof independent evaluation with fix/dismiss/ask triage, compaction headroom guard, unknowns & ambition framing, isolated project bootstrapping, and attention-aware memory consolidation.",
+  "version": "1.6.0",
+  "description": "Domain-neutral meta-harness pairing with ~/.gemini/config/GEMINI.md and deduped against official pstack: conditional source-code modularity rules, run-proof independent evaluation with fix/dismiss/ask triage, unknowns & ambition framing, isolated project bootstrapping, and attention-aware memory consolidation.",
   "suggestedPrompts": [
     "Use frame-ambition to run a blindspot pass and elevate architectural scope",
     "Use bootstrap-project to initialize an isolated project workspace",

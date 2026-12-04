@@ -217,8 +217,6 @@ PY
     "$GEMINI_CFG/plugins/pstack/skills/poteto-mode/worker.md"
 
   chmod +x \
-    "$GEMINI_CFG/plugins/core-harness/scripts/"*.sh \
-    "$GEMINI_CFG/plugins/core-harness/scripts/"*.py \
     "$GEMINI_CFG/plugins/code-intel/scripts/"*.sh \
     "$GEMINI_CFG/plugins/code-intel/scripts/"*.py
 
