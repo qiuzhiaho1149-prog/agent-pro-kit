@@ -19,10 +19,12 @@ While this skill is active, **these rules override defaults** from `poteto-mode`
 | Existing company, product, docs, or codebase | `references/brownfield-audit.md` |
 | Physical hardware, sensor, radio, battery, offline sync, OTA | `references/hardware-cloud.md` |
 | AI agent autonomy, tools, 4-tier memory, longitudinal evals | `references/agent-memory.md` |
+| High-stakes Arena bakeoff, Stage 3 PRD review, or Stage 4 post-review retro | `references/review-and-retro.md` |
 
-## Three-Stage Workflow
+## Workflow (Stage 0–4)
 
-Always reply to the user in **plain Chinese ("说人话")** with concrete mechanisms and real units (`ms`, `mA`, `KB`, `RMB`/`$`). Never write hollow filler (`赋能`, `闭环`, `抓手`, `seamless`, `smart orchestration`).
+Always reply to the user in **plain Chinese ("说人话")** with concrete mechanisms and real units (`ms`, `mA`, `KB`, `RMB`/`$`). Never write hollow filler (`赋能`, `闭环`, `抓手`, `全链路`, `seamless`, `smart orchestration`).
+**Evidence & Math Discipline**: Never state an unverified brownfield assumption as an existing legacy fact — mark system claims `[Verified]` (with file/schema/doc source) or `[Assumed — Verify First]`. Never cite a bare cost/saving/latency percentage (e.g., `"cut cloud cost 80%"`) without a 1-line arithmetic formula or explicit `[Rough Estimate]` tag.
 
 ### Stage 0: Brownfield Discovery & Reality Anchor *(skip only if clearly greenfield)*
 1. Load `references/brownfield-audit.md`. Inspect primary reality first (existing codebase via CodeGraph/`how`/`why`, live schemas, docs, hardware/cost constraints, support/bug scars) rather than guessing from prompt alone. If workspace files are absent, state what is unknown and ask only targeted questions.
@@ -36,6 +38,7 @@ Always reply to the user in **plain Chinese ("说人话")** with concrete mechan
    - **1 Subtractive Move**: Cut a requested knob, mode, or step that removes half the failure surface while keeping ~80% user value.
    - **1 Asymmetric Wedge**: Turn a hardware, cost, or AI weakness into a product strength.
    - **2–3 Unasked Complementary Upgrades**: Concrete mechanisms (Aha moment, recovery loop, trust/undo hook, edge-to-cloud synergy) that amplify the user loop.
+- **Optional Arena Bakeoff (High-Stakes Only)**: For major `0->1` directions, contested `Reset`/`Rewrite` bets, or when the user asks for `赛马` / `arena`, load `references/review-and-retro.md` §1 to run 2–3 isolated orthogonal lenses and graft winning mechanisms into the bets below.
 3. **3 Distinct Mechanism Bets** *(NEVER S/M/L scope tiers)*: Differentiated by architecture/interaction mechanism; each lists *Core Mechanism*, *Explicit Sacrifice*, *HW/BE/AI Complexity Tax*, and a falsifiable *14-Day Kill Metric*.
 4. **3–5 Irreversible Decision Forks**: Table (`Fork | Option A vs B | Who Pays Tax | Recommended Call`). **STOP and let the user pick or remix.**
 
@@ -50,3 +53,12 @@ Write behaviors as `Trigger -> Actor -> Action -> Observable Output -> Failure F
 4. **Degraded UX & Rollback Table**: `Failure Trigger | Device/Agent Behavior | Exact User UI/Copy | Recovery Path`.
 5. **Dual Acceptance & Eval Gate**: *HW/BE* (HIL bench, brownout/offline chaos, p95 `ms`/`mA`, OTA rollback) + *AI/Memory* (golden + contradiction-injection trace evals, max override/hallucination rate, canary kill switch).
 6. **v1 Cutline & Open Risks**: Minimum shippable slice to test the Kill Metric.
+
+### Stage 3: Bounded Cross-Role Adversarial Review (`interrogate`) *(Before Final Delivery)*
+Load `references/review-and-retro.md` §2 automatically before handing off a substantive Stage 2 PRD (skip only for quick sketches / `跳过评审`):
+- Run 1 cold read-only reviewer (`independent-evaluator` or `codex exec -s read-only`) covering *Hardware/Backend/AI Skeptic* and *Skeptical Boss/End User*.
+- Strictly obey Breakers 1–3: Max 2 audit rounds, P0-only blocking (including unverified legacy claims and unbacked `%` claims), and one-way reviewer isolation. Fix verified P0s and append the 3-line **Review Ledger**.
+
+### Stage 4: Post-Review / Post-Launch Retrospective (`reflect`) *(On Feedback or Week-2 Outcomes)*
+Load `references/review-and-retro.md` §3 when stakeholder pushback, engineering vetoes, or post-launch outcomes arrive:
+- Apply the 6-month durability filter; route project scars and rejected bets to `DEAD_ENDS.md` / `STATE.md`, and universal skill improvements to `product-prd/references/*.md` (never bloat always-on rules; wait for user approval before editing global skills).

@@ -73,9 +73,9 @@ print("PASS worker.md symlink")
 # 3b. product-prd skill + modular references
 prd_dir = gcfg / "skills" / "product-prd"
 assert (prd_dir / "SKILL.md").is_file(), "Missing skills/product-prd/SKILL.md"
-for ref in ("brownfield-audit.md", "hardware-cloud.md", "agent-memory.md"):
+for ref in ("brownfield-audit.md", "hardware-cloud.md", "agent-memory.md", "review-and-retro.md"):
     assert (prd_dir / "references" / ref).is_file(), f"Missing product-prd reference: {ref}"
-print("PASS product-prd skill + 3 modular references")
+print("PASS product-prd skill + 4 modular references")
 
 # 4. code-intel mcp_config.json
 mcp_ci = json.loads((gcfg / "plugins" / "code-intel" / "mcp_config.json").read_text(encoding="utf-8"))
