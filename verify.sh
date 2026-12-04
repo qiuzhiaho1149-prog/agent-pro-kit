@@ -70,12 +70,13 @@ wlink = gcfg / "plugins" / "pstack" / "skills" / "poteto-mode" / "worker.md"
 assert wlink.is_symlink() and wlink.resolve().is_file(), f"Broken worker.md symlink: {wlink}"
 print("PASS worker.md symlink")
 
-# 3b. product-prd skill + modular references
-prd_dir = gcfg / "skills" / "product-prd"
-assert (prd_dir / "SKILL.md").is_file(), "Missing skills/product-prd/SKILL.md"
+# 3b. Nested product-prd playbook inside plugins/pstack (zero top-level pollution)
+assert not (gcfg / "skills" / "product-prd").exists(), "Deprecated top-level skills/product-prd still exists"
+prd_dir = gcfg / "plugins" / "pstack" / "playbooks" / "product-prd"
+assert (prd_dir / "PLAYBOOK.md").is_file(), "Missing plugins/pstack/playbooks/product-prd/PLAYBOOK.md"
 for ref in ("brownfield-audit.md", "hardware-cloud.md", "agent-memory.md", "review-and-retro.md"):
     assert (prd_dir / "references" / ref).is_file(), f"Missing product-prd reference: {ref}"
-print("PASS product-prd skill + 4 modular references")
+print("PASS nested product-prd playbook + 4 modular references")
 
 # 4. code-intel mcp_config.json
 mcp_ci = json.loads((gcfg / "plugins" / "code-intel" / "mcp_config.json").read_text(encoding="utf-8"))
@@ -104,8 +105,8 @@ if agents.is_file():
     assert len(pstack_links) >= 59, f"Expected >=59 codex skill links, got {len(pstack_links)}"
     for lk in pstack_links:
         assert (lk / "SKILL.md").is_file(), f"Broken codex skill symlink: {lk}"
-    assert (codex_skills / "product-prd" / "SKILL.md").is_file(), "Missing ~/.codex/skills/product-prd/SKILL.md"
-    print(f"PASS Codex alignment (AGENTS.md pure ASCII, {len(pstack_links)} pstack + product-prd links)")
+    assert not (codex_skills / "product-prd").exists(), "Deprecated ~/.codex/skills/product-prd link still exists"
+    print(f"PASS Codex alignment (AGENTS.md pure ASCII, {len(pstack_links)} pstack links, product-prd nested in poteto-mode)")
 
 # 7. LaunchAgent plist (macOS)
 plist = home / "Library" / "LaunchAgents" / "com.antigravity.hygiene.plist"

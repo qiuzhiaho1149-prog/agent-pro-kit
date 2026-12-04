@@ -136,10 +136,12 @@ for pname in core-harness code-intel pstack; do
   cp -R "$SCRIPT_DIR/antigravity/plugins/$pname" "$GEMINI_CFG/plugins/$pname"
 done
 
-for sname in optical-sdf-ui protagonist-story-site product-prd; do
+for sname in optical-sdf-ui protagonist-story-site; do
   rm -rf "$GEMINI_CFG/skills/$sname"
   cp -R "$SCRIPT_DIR/antigravity/skills/$sname" "$GEMINI_CFG/skills/$sname"
 done
+# Clean up deprecated top-level product-prd skill from older installs (now nested under plugins/pstack)
+rm -rf "$GEMINI_CFG/skills/product-prd"
 
 # Render dynamic codegraph path in code-intel/mcp_config.json
 "$PY_BIN" - "$GEMINI_CFG/plugins/code-intel/mcp_config.json" "$CODEGRAPH_BIN" <<'PY'
@@ -260,13 +262,10 @@ for skill_dir in sorted(official_skills.iterdir()):
             link.unlink()
         link.symlink_to(skill_dir)
 
-prd_skill = official_skills.parent.parent / "skills" / "product-prd"
-if prd_skill.is_dir() and (prd_skill / "SKILL.md").is_file():
-    prd_link = codex_skills / "product-prd"
-    if prd_link.is_symlink():
-        prd_link.unlink()
-    if not prd_link.exists():
-        prd_link.symlink_to(prd_skill)
+# Clean up deprecated ~/.codex/skills/product-prd symlink from older installs
+prd_link = codex_skills / "product-prd"
+if prd_link.is_symlink():
+    prd_link.unlink()
 PY
 fi
 

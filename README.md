@@ -9,10 +9,10 @@
 | 模块 | 位置 | 解决什么问题 |
 | :--- | :--- | :--- |
 | **全局总纲** | [antigravity/GEMINI.md](antigravity/GEMINI.md) | 8 行精简宪法：先 Align Why 再做 How、3 档模型梯队、连错两次质疑前提、全局默认说人话 |
-| **官方 `pstack v0.15.50`** | [antigravity/pstack-official](antigravity/pstack-official) + [plugins/pstack](antigravity/plugins/pstack) + [pstack-adapters](antigravity/pstack-adapters) | 完整 59 个官方技能 / 22 套剧本 / 24 条工程原则；零 Hook、7 个高频入口（`poteto-mode`、`sharpen`、`reframe`、`interrogate`、`bro`、`unslop`、`ketchup`）、全局默认“说人话”、4 条防无限审计死循环熔断、以及子代理“防总控套娃 + 26 项冷库手艺保质”索引 |
+| **官方 `pstack v0.15.50`** | [antigravity/pstack-official](antigravity/pstack-official) + [plugins/pstack](antigravity/plugins/pstack) + [pstack-adapters](antigravity/pstack-adapters) | 完整 59 个官方技能 / 22 套剧本 / 24 条工程原则；零 Hook、7 个高频入口（`poteto-mode`、`sharpen`、`reframe`、`interrogate`、`bro`、`unslop`、`ketchup`）、嵌套 `product-prd` 剧本（纯编码零触发，新功能按 Tier 1 轻 / Tier 2 标准 / Tier 3 全力自适应，含 Arena 赛马 / 对抗 Review / 复盘）、全局默认“说人话”、4 条防无限审计死循环熔断、以及子代理“防总控套娃 + 26 项冷库手艺保质”索引 |
 | **核心防线插件** | [antigravity/plugins/core-harness](antigravity/plugins/core-harness) | 1）**80% / 88% `/compact` 提醒守卫**（不卡顿不刷屏，快满时在末尾提醒发 `/compact 继续下一步`）；2）**`independent-evaluator`** 盲审子代理；3）代码模块化条件规则；4）`bootstrap-project` / `frame-ambition` / `dream-consolidate` 等元技能 |
 | **CodeGraph 图谱插件 (`v1.6.0`)** | [antigravity/plugins/code-intel](antigravity/plugins/code-intel) | 适配 CodeGraph `v1.6.7`：5ms 级调用链/影响面（含分页 `--offset`、`implementations`/`cycles`）、`30s` 编辑爆发节流、`code-scout` 并行侦察与自动增量索引 |
-| **视觉/交互与 PRD 专项技能** | [antigravity/skills](antigravity/skills) | `product-prd`（存量调研 + 质疑前提 + Arena 赛马共创 + 跨角色对抗 Review + 复盘沉淀，支持硬件/Agent/记忆机制说人话 PRD）、`optical-sdf-ui`（GPU SDF 玻璃光效）与 `protagonist-story-site`（WebGL 叙事官网） |
+| **视觉/交互专项技能** | [antigravity/skills](antigravity/skills) | `optical-sdf-ui`（GPU SDF 玻璃光效）与 `protagonist-story-site`（WebGL 叙事官网） |
 | **Codex 同源对齐** | [codex/AGENTS.md](codex/AGENTS.md) + [codex/pstack-models.md](codex/pstack-models.md) | 纯英文 `AGENTS.md` + 59 个官方技能软链，让 Codex 和 Antigravity 走同一套 `pstack` 语义前门、说人话规范与防死循环熔断 |
 | **运维巡检与 12h 清理** | [tools/antigravity-hook-check](tools/antigravity-hook-check)、[tools/antigravity-hygiene](tools/antigravity-hygiene) | 一键检查所有 Hook 契约是否健康；macOS 上每 12 小时自动清理僵尸子代理、临时目录和已合并的空 worktree（严格保护未合并代码和活跃进程） |
 | **可选 Colab MCP 模板** | [antigravity/mcp_config.template.json](antigravity/mcp_config.template.json) | 可选通过 `--with-mcp` 合并 Google Colab MCP |

@@ -19,6 +19,7 @@ Official upstream `cursor/plugins/pstack` is exposed to Codex via `~/.codex/skil
 | `AskQuestion` | `request_user_input` in Plan mode, plain text otherwise |
 | `TodoWrite` | `update_plan` |
 | Session transcripts | `~/.codex/sessions/YYYY/MM/DD/*.jsonl` (via `state_*.sqlite` `threads.rollout_path`) |
+| New-feature ideation / PRD (inside `poteto-mode`, before `playbooks/feature.md`) | `~/.gemini/config/plugins/pstack/playbooks/product-prd/PLAYBOOK.md` (scales Tier 1 Light / Tier 2 Standard / Tier 3 Full; skip on pure coding/bugs/refactors) |
 
 ## Model Mapping
 

@@ -21,6 +21,7 @@ Official upstream `cursor/plugins/pstack` (`~/.gemini/config/pstack-official/`) 
 | `TodoWrite` | `update_steps` (2-6 word steps; use `.audit/<slug>.todo.md` only when multi-session lock tracking is needed) |
 | `/loop` / background cadence | `schedule` (`DurationSeconds` or `CronExpression`) |
 | Legacy repo `/deslop` alias | Official `no-comments` + `principle-laziness-protocol` + `principle-subtract-before-you-add` |
+| New-feature ideation / PRD (inside `poteto-mode`, before `playbooks/feature.md`) | `~/.gemini/config/plugins/pstack/playbooks/product-prd/PLAYBOOK.md` (scales Tier 1 Light / Tier 2 Standard / Tier 3 Full; skip on pure coding/bugs/refactors) |
 
 ## Model Tier Mapping
 

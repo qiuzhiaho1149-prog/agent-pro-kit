@@ -19,8 +19,7 @@ Official library links via `~/.codex/skills/*` -> `~/.gemini/config/pstack-offic
 - **One-Way Reviewer Isolation (Highest Priority)**: Read-only reviewers/auditors (`-s read-only`, audit/review/`interrogate`) NEVER enter `poteto-mode` and NEVER dispatch secondary reviews.
 - **Direct Pass (0 reads)**: Pure Q&A, log/status lookup, obvious single-file edits -> act and verify directly.
 - **Clarity Gate**: Ambiguous scope or prompt/product refinement -> read `~/.codex/skills/sharpen/SKILL.md` (`reframe`/`in-your-own-words`) before building or drafting.
-- **Product / PRD / Feature Ideation**: Feature pitches, PRDs, product resets/redesigns, hardware-cloud or agent-memory mechanisms -> read `~/.codex/skills/product-prd/SKILL.md` FIRST (divergent co-founder pitch before spec; suspends `poteto-mode` smallest-change and `technical-writing` dry-doc defaults).
-- **Complex Front Door (`poteto-mode`)**: Primary executor on multi-file changes, architecture/foundations, unknown bugs, perf tuning, deep forensics, engineering specs/roadmaps, or overnight runs -> read `~/.codex/skills/poteto-mode/SKILL.md` + `pstack-adapters/codex.md`; let `poteto-mode` pick playbooks and internal skills.
+- **Complex Front Door (`poteto-mode`)**: Primary executor on multi-file changes, new features/PRDs, product resets, architecture/foundations, unknown bugs, perf tuning, deep forensics, engineering specs/roadmaps, or overnight runs -> read `~/.codex/skills/poteto-mode/SKILL.md` + `pstack-adapters/codex.md`; let `poteto-mode` pick playbooks (opening `~/.gemini/config/plugins/pstack/playbooks/product-prd/PLAYBOOK.md` ONLY for new/reset feature ideation or PRDs, never during pure coding/bugs/refactors).
 - **Standalone Shortcuts**: `bro`, `unslop`, `ketchup`, `recall`, `interrogate` (under `~/.codex/skills/<name>/SKILL.md`).
 
 ### Subagent / Worker Routing (Keep Craft Quality, Block Nesting)
@@ -31,7 +30,7 @@ Official library links via `~/.codex/skills/*` -> `~/.gemini/config/pstack-offic
   - Tests/Blast/Comments/Concurrency: `tdd`, `principle-test-behavior-not-implementation`, `blast-radius`, `no-comments`, `principle-make-operations-idempotent`, `principle-separate-before-serializing-shared-state`, `statechart`
   - Perf: `benchmark-checklist`, `principle-explain-the-number`
   - Recon/Arch: `how`, `why`, `teach`, `architect`
-  - PRDs/Specs/Docs/UX: `product-prd`, `technical-writing`, `unslop`, `principle-experience-first`, `principle-redesign-from-first-principles`
+  - PRDs/Specs/Docs/UX: `technical-writing`, `unslop`, `principle-experience-first`, `principle-redesign-from-first-principles`
 
 ### Four Hard Anti-Infinite-Loop Circuit Breakers
 
