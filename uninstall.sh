@@ -33,6 +33,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "[DRY-RUN] Would remove kit plugins, skills, pstack-official, pstack-adapters, GEMINI.md, pstack-models.md"
   echo "[DRY-RUN] Would remove $HOME/.local/bin/{antigravity-hook-check,antigravity-hygiene}"
   echo "[DRY-RUN] Would remove pstack-official symlinks in $HOME/.codex/skills/"
+  echo "[DRY-RUN] Would remove kit CLAUDE.md, pstack rules/agents, and kit symlinks in $HOME/.claude/skills/"
   exit 0
 fi
 
@@ -91,8 +92,30 @@ for item in Path(sys.argv[1]).iterdir():
 PY
 fi
 
-echo "=== antigravity-pro-kit uninstalled ==="
-echo "User settings in $GEMINI_CFG/config.json and ~/.codex/skills/.system were preserved."
-if compgen -G "$HOME/.gemini/backups/antigravity-pro-kit-*" >/dev/null; then
+if [[ -d "$HOME/.claude" ]]; then
+  if [[ -f "$HOME/.claude/CLAUDE.md" ]] && head -n 1 "$HOME/.claude/CLAUDE.md" | grep -qx "# Global Operating Principles"; then
+    rm -f "$HOME/.claude/CLAUDE.md"
+  fi
+  rm -f \
+    "$HOME/.claude/rules/pstack-router.md" \
+    "$HOME/.claude/rules/pstack-models.md" \
+    "$HOME/.claude/agents/independent-evaluator.md" \
+    "$HOME/.claude/agents/comment-sicko.md"
+  if [[ -d "$HOME/.claude/skills" ]]; then
+    python3 - "$HOME/.claude/skills" <<'PY'
+import os, sys
+from pathlib import Path
+for item in Path(sys.argv[1]).iterdir():
+    if item.is_symlink():
+        tgt = os.readlink(item)
+        if "pstack-official/skills" in tgt or ".gemini/config/skills/" in tgt:
+            item.unlink()
+PY
+  fi
+fi
+
+echo "=== agent-pro-kit uninstalled ==="
+echo "User settings in config.json, ~/.codex/skills/.system, and custom ~/.claude files were preserved."
+if compgen -G "$HOME/.gemini/backups/*-pro-kit-*" >/dev/null; then
   echo "Previous backups remain in: $HOME/.gemini/backups/"
 fi
